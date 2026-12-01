@@ -1,8 +1,8 @@
-# Walmart End-to-End Data Engineering Pipeline (Neon, Databricks, dbt & Airflow 3)
+# Walmart End-to-End Data Engineering Pipeline (Neon Agentic DB, Databricks, dbt & Airflow 3)
 
-An end-to-end, production-style Lakehouse data engineering pipeline built with **Neon (Serverless PostgreSQL)**, **Databricks (Unity Catalog & Delta Lake)**, **dbt Core**, and **Apache Airflow 3 (Docker)**.
+An end-to-end, production-style Lakehouse data engineering pipeline built with **Neon (Agentic Serverless PostgreSQL)**, **Databricks (Unity Catalog & Delta Lake)**, **dbt Core**, and **Apache Airflow 3 (Docker)**.
 
-The pipeline ingests transactional retail data from a cloud-hosted Neon PostgreSQL OLTP database into Databricks using **idempotent, cursor-based incremental CDC-style upserts**, transforms the data through a **Medallion Architecture (`Bronze` → `Silver Technical` → `Silver Business` → `Gold`)**, implements **metadata-driven SQL generation with Jinja**, tracks historical changes via **Slowly Changing Dimensions (SCD Type 2)**, enforces **automated data quality gates**, and orchestrates the full workflow in **containerized Apache Airflow 3**.
+The pipeline provisions and populates a cloud-hosted **Neon PostgreSQL agentic database** via AI agent and MCP integration—creating schemas from DDL, bulk-loading CSVs, and running ad-hoc analysis on isolated database forks using natural language. It then ingests transactional retail data into Databricks using **idempotent, cursor-based incremental CDC-style upserts**, transforms the data through a **Medallion Architecture (`Bronze` → `Silver Technical` → `Silver Business` → `Gold`)**, implements **metadata-driven SQL generation with Jinja**, tracks historical changes via **Slowly Changing Dimensions (SCD Type 2)**, enforces **automated data quality gates**, and orchestrates the full workflow in **containerized Apache Airflow 3**.
 
 ---
 
@@ -12,9 +12,10 @@ The pipeline ingests transactional retail data from a cloud-hosted Neon PostgreS
 
 ### End-to-End Data Flow
 
-1. **OLTP Source Layer — Neon Serverless PostgreSQL**
-   - Hosts the normalized retail schema (`customers`, `stores`, `products`, `employees`, `orders`, `order_items`) initialized via `Walmart_dataset/ddl/walmart_schema.sql` and bulk-loaded from CSV files using PostgreSQL `COPY`.
-   - Leverages Neon's instant database branching/forking to isolate ad-hoc exploration and schema validation from the primary source database.
+1. **OLTP Source Layer — Neon Agentic Database (Serverless PostgreSQL + AI Agent)**
+   - Connected **Neon PostgreSQL** to an AI coding agent in VS Code via **MCP (Model Context Protocol)** to manage the source OLTP database through natural-language prompts instead of manual SQL administration.
+   - Instructed the agent to provision the source schema and execute `Walmart_dataset/ddl/walmart_schema.sql` to create all 6 normalized tables (`customers`, `stores`, `products`, `employees`, `orders`, `order_items`), then generate and run bulk CSV ingestion scripts (`COPY` / `copy_expert`) from `Walmart_dataset/data/`.
+   - Leveraged **Neon database branching/forking** as a safety guardrail—creating instant database forks for AI-assisted primary key discovery, row-count checks, and ad-hoc analytical queries without risking mutations or downtime on the primary production database.
 
 2. **Ingestion & Bronze Layer — Databricks Lakehouse (`walmart.bronze`)**
    - Connects directly to Neon PostgreSQL via Databricks Lakehouse ingestion pipelines using `updated_timestamp` watermark cursors and primary-key `MERGE` (upsert) logic.
@@ -46,7 +47,7 @@ The pipeline ingests transactional retail data from a cloud-hosted Neon PostgreS
 
 | Layer | Technology | Purpose |
 | :--- | :--- | :--- |
-| **Source OLTP Database** | Neon (Serverless PostgreSQL) | Cloud-hosted relational source database & isolated branching |
+| **Agentic OLTP Source Database** | Neon (Serverless PostgreSQL) + MCP Agent | AI-driven DDL execution, automated CSV `COPY` loading, natural-language querying, and isolated database forks |
 | **Data Lakehouse & Compute** | Databricks (Unity Catalog, Delta Lake, Serverless SQL Warehouse) | Bronze ingestion, ACID Delta storage, and distributed SQL execution |
 | **Data Transformation & Modeling** | dbt Core (`dbt-databricks`), Jinja2 | Incremental models, metadata-driven OBT, ephemeral CTEs, SCD Type 2 snapshots, and data tests |
 | **Workflow Orchestration** | Apache Airflow 3 (TaskFlow SDK & `BashOperator`) | End-to-end DAG scheduling, Databricks SDK polling, and layer-by-layer quality gates |
@@ -129,7 +130,7 @@ gold_facts ◀── gold_dimensions ◀── gold_ephermeral ◀── silver_
 ### 3. Databricks Incremental CDC Ingestion Pipeline
 ![Databricks CDC Pipeline](docs/images/databricks_cdc_pipeline.png)
 
-### 4. Neon Serverless PostgreSQL Source Database
+### 4. Neon Agentic PostgreSQL Source Database
 ![Neon Database](docs/images/neon_database.png)
 
 ---
@@ -139,12 +140,13 @@ gold_facts ◀── gold_dimensions ◀── gold_ephermeral ◀── silver_
 ### Prerequisites
 - **Docker Desktop** (with WSL 2 enabled on Windows)
 - **Python 3.11 or 3.12** & [`uv`](https://docs.astral.sh/uv/)
-- **Neon PostgreSQL** account & database
+- **Neon PostgreSQL** account & database (with MCP agent integration enabled in VS Code)
 - **Databricks** workspace with Unity Catalog (`walmart` catalog) and a SQL Warehouse
 
-### 1. Initialize the Neon Source Database
-1. Create a database in [Neon](https://neon.tech/) and run `Walmart_dataset/ddl/walmart_schema.sql` to create the 6 source tables.
-2. Load the CSV files from `Walmart_dataset/data/` into their corresponding tables using PostgreSQL `COPY`.
+### 1. Initialize & Populate the Neon Agentic Database
+1. Create a PostgreSQL database in [Neon](https://neon.tech/) and connect it to your VS Code AI agent via MCP (or configure your Neon connection string in a local `.env` file).
+2. Prompt the agent with `Walmart_dataset/ddl/walmart_schema.sql` to create the 6 normalized retail tables, then instruct it to bulk-load the CSV files from `Walmart_dataset/data/` using PostgreSQL `COPY`.
+3. Create an instant Neon database fork/branch before running exploratory natural-language queries or schema checks against the source data.
 
 ### 2. Configure Databricks & Local Environment Variables
 1. In Databricks Unity Catalog, create a catalog named `walmart` with a `bronze` schema, and configure an incremental ingestion job pulling from Neon into `walmart.bronze`.
