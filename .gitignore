@@ -1,0 +1,25 @@
+# Secrets & local dbt files
+.env
+**/profiles.yml
+**/.user.yml
+
+# Python virtual environments, cache & unused uv starter package
+.venv/
+walmart-dbt/
+venv/
+__pycache__/
+*.pyc
+src/
+
+# Duplicate root dbt folder (keep airflow/walmart_project)
+/walmart_project/
+
+# Airflow runtime & generated configs
+**/logs/
+airflow/config/
+**/simple_auth_manager_passwords.json.generated
+**/standalone_admin_password.txt
+
+# dbt build artifacts
+**/target/
+**/dbt_packages/
